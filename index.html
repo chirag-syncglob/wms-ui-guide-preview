@@ -39,21 +39,6 @@
         box-shadow: 0 4px 24px rgba(0,0,0,0.07);
       }
 
-      /* ── toolbar ── */
-      .toolbar { display: flex; gap: 8px; margin-bottom: 8px; }
-      input {
-        flex: 1; padding: 10px 12px;
-        border: 1px solid #d1d5db; border-radius: 6px;
-        font-size: 14px;
-      }
-      button {
-        padding: 10px 16px; border: none; border-radius: 6px;
-        background: #111827; color: white; cursor: pointer;
-        font-size: 14px; white-space: nowrap;
-      }
-      button:hover { background: #1f2937; }
-      .muted { color: #6b7280; font-size: 13px; margin: 0 0 24px; }
-
       /* ── rendered markdown ── */
       #content h1 { font-size: 1.7rem; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
       #content h2 { font-size: 1.35rem; margin-top: 2rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
@@ -111,14 +96,6 @@
     </header>
 
     <main>
-      <div class="toolbar">
-        <input id="urlInput" placeholder="Paste your markdown endpoint URL here…" />
-        <button id="refreshBtn">Refresh</button>
-      </div>
-      <p class="muted">
-        e.g. https://tjbsm4hx-7000.inc1.devtunnels.ms/api/v1/dev/docs/backend-flow
-      </p>
-
       <div id="content"><div class="status">Loading…</div></div>
     </main>
 
@@ -129,19 +106,17 @@
         theme: 'default',
         securityLevel: 'loose',
         fontFamily: 'inherit',
-        er:         { layoutDirection: 'TB', useMaxWidth: true },
-        flowchart:  { useMaxWidth: true, htmlLabels: true },
-        sequence:   { useMaxWidth: true },
+        er:           { layoutDirection: 'TB', useMaxWidth: true },
+        flowchart:    { useMaxWidth: true, htmlLabels: true },
+        sequence:     { useMaxWidth: true },
         stateDiagram: { useMaxWidth: true },
       });
 
-      // After calling this, every <pre><code class="language-mermaid"> block
-      // in contentEl is replaced with a rendered SVG diagram.
       let diagramIdx = 0;
       async function renderDiagrams(container) {
         const blocks = container.querySelectorAll('code.language-mermaid');
         for (const code of blocks) {
-          const source = code.textContent;          // textContent decodes HTML entities
+          const source = code.textContent;
           const pre    = code.closest('pre') || code.parentElement;
           const id     = `mermaid-${Date.now()}-${diagramIdx++}`;
           const wrap   = document.createElement('div');
@@ -162,46 +137,24 @@
       }
 
       // ── Load markdown ──────────────────────────────────────────────────────────
-      const STORAGE_KEY = 'wms_md_endpoint';
-      const DEFAULT_URL = 'https://tjbsm4hx-7000.inc1.devtunnels.ms/api/v1/dev/docs/backend-flow';
-
-      const urlInput  = document.getElementById('urlInput');
-      const refreshBtn = document.getElementById('refreshBtn');
+      const ENDPOINT = 'https://tjbsm4hx-7000.inc1.devtunnels.ms/api/v1/dev/docs/backend-flow';
       const contentEl = document.getElementById('content');
 
-      urlInput.value = localStorage.getItem(STORAGE_KEY) || DEFAULT_URL;
-
       async function loadMarkdown() {
-        const url = urlInput.value.trim();
-        if (!url) {
-          contentEl.innerHTML = '<div class="error-box">Please enter an endpoint URL.</div>';
-          return;
-        }
-        localStorage.setItem(STORAGE_KEY, url);
-        refreshBtn.disabled = true;
-        refreshBtn.textContent = 'Loading…';
         contentEl.innerHTML = '<div class="status">Fetching markdown…</div>';
-
         try {
-          const res = await fetch(url, { cache: 'no-store' });
+          const res = await fetch(ENDPOINT, { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
 
-          const md   = await res.text();
-
-          // 1. Parse markdown → HTML (marked v9 output)
+          const md      = await res.text();
           const rawHtml = marked.parse(md);
-
-          // 2. Sanitize — DOMPurify keeps <pre>, <code>, class attrs by default
-          const clean = DOMPurify.sanitize(rawHtml, {
+          const clean   = DOMPurify.sanitize(rawHtml, {
             USE_PROFILES: { html: true },
-            // ensure code class attrs survive
             ALLOWED_ATTR: ['class', 'id', 'style', 'href', 'src', 'alt',
                            'colspan', 'rowspan', 'scope', 'target', 'rel'],
           });
 
           contentEl.innerHTML = clean;
-
-          // 3. Replace mermaid code blocks with rendered SVGs
           await renderDiagrams(contentEl);
 
         } catch (err) {
@@ -209,13 +162,9 @@
             <div class="error-box">
               <strong>Failed to load.</strong><br>${err.message}
             </div>`;
-        } finally {
-          refreshBtn.disabled = false;
-          refreshBtn.textContent = 'Refresh';
         }
       }
 
-      refreshBtn.addEventListener('click', loadMarkdown);
       loadMarkdown();
     </script>
   </body>
